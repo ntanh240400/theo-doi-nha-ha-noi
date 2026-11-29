@@ -60,6 +60,14 @@
     border-radius:999px; background:var(--chip); color:var(--text); flex:0 0 auto;
   }
   .feedbar .toggle{flex:0 0 auto; min-height:36px; padding:6px 12px; font-size:13.5px}
+  .feedbar .fbtn{
+    flex:0 0 auto; font-size:13.5px; font-weight:600; min-height:36px;
+    padding:6px 12px; border-radius:999px; background:var(--chip);
+  }
+  .feedbar .factive{
+    font-size:13px; color:var(--muted); white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;
+  }
   .feed{
     position:relative; flex:1 1 auto; min-height:0; overflow-y:auto;
     scroll-snap-type:y mandatory; scrollbar-width:none;
@@ -229,8 +237,8 @@ const TAB_NAME = "Nhà trên Facebook";
 
 const state = {
   houses: [], tab: "feed",
-  q: "", area: "", maxPrice: null, sort: "rank", hideLoai: false, filtersOpen: false,
-  minArea: false, elevator: false,
+  q: "", area: "", maxPrice: null, sort: "newest", hideLoai: false, filtersOpen: false,
+  minArea: false, elevator: false, feedBarOpen: false,
   feedIdx: 0
 };
 
@@ -301,6 +309,10 @@ function passesFilters(h) {
 function filtersActive() {
   return !!(state.area || state.maxPrice != null || state.minArea || state.elevator || state.hideLoai);
 }
+function dateKey(h) {
+  const m = String(h.postedDate || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return m ? (Number(m[3]) * 10000 + Number(m[2]) * 100 + Number(m[1])) : 0;
+}
 function perm2(h) { return (h.priceNum != null && h.areaSqm) ? Math.round(h.priceNum * 1000 / h.areaSqm) + " tr/m²" : ""; }
 const FOOT = '<div class="foot">Dữ liệu đọc trực tiếp từ Google Sheet “Tìm nhà Hà Nội — Nino 2026”, tab “Nhà trên Facebook”. Lượt bỏ qua / lưu / sao lưu trên chính thiết bị đang xem.</div>';
 
@@ -345,7 +357,7 @@ async function load() {
       });
     });
     state.houses = houses;
-    state.feedIdx = store.get("tdh_feedidx", 0);
+    state.feedIdx = store.get("tdh_feedidx2", 0);
     const now = new Date();
     $("updated").textContent = "Cập nhật " + now.toLocaleTimeString("vi-VN") + " · " + now.toLocaleDateString("vi-VN");
     render();
@@ -453,8 +465,9 @@ document.addEventListener("click", (e) => {
 /* ===== Feed TikTok ===== */
 function feedQueue() {
   const q = state.houses.filter(h => passesFilters(h) && !passed.has(h.id) && !saved.has(h.id));
-  // Căn đã LOẠI đẩy xuống cuối luồng: chỉ hiện sau khi lướt hết các căn còn lại
-  return q.filter(h => !isLoai(h)).concat(q.filter(h => isLoai(h)));
+  // Mới thêm vào danh sách lên trước; căn đã LOẠI vẫn đẩy xuống cuối luồng
+  const byNew = (a, b) => b.rank - a.rank;
+  return q.filter(h => !isLoai(h)).sort(byNew).concat(q.filter(h => isLoai(h)).sort(byNew));
 }
 function slideHTML(h) {
   const loai = isLoai(h);
@@ -524,15 +537,27 @@ function renderFeed() {
     return;
   }
   const areas = [...new Set(state.houses.map(h => h.area).filter(Boolean))].sort();
-  const bar = '<div class="feedbar">' +
-    '<select id="ffArea"><option value="">Mọi khu vực</option>' +
-      areas.map(a => '<option value="' + esc(a) + '"' + (a === state.area ? " selected" : "") + '>' + esc(a) + '</option>').join("") + '</select>' +
-    '<select id="ffPrice"><option value="">Mọi giá</option>' +
-      [6, 6.5, 7, 7.5].map(p => '<option value="' + p + '"' + (state.maxPrice === p ? " selected" : "") + '>≤ ' + p + ' tỷ</option>').join("") + '</select>' +
-    '<span class="toggle' + (state.minArea ? " on" : "") + '" id="ffMinArea">Diện tích &gt; 35m²</span>' +
-    '<span class="toggle' + (state.elevator ? " on" : "") + '" id="ffElevator">Có thang máy</span>' +
-    '<span class="toggle' + (state.hideLoai ? " on" : "") + '" id="ffHideLoai">Ẩn loại</span>' +
-  '</div>';
+  const activeLabels = [];
+  if (state.area) activeLabels.push(state.area);
+  if (state.maxPrice != null) activeLabels.push("≤ " + state.maxPrice + " tỷ");
+  if (state.minArea) activeLabels.push("Diện tích > 35m²");
+  if (state.elevator) activeLabels.push("Có thang máy");
+  if (state.hideLoai) activeLabels.push("Ẩn loại");
+  const bar = state.feedBarOpen
+    ? '<div class="feedbar">' +
+      '<button type="button" class="fbtn" id="ffToggle">Bộ lọc ▴</button>' +
+      '<select id="ffArea"><option value="">Mọi khu vực</option>' +
+        areas.map(a => '<option value="' + esc(a) + '"' + (a === state.area ? " selected" : "") + '>' + esc(a) + '</option>').join("") + '</select>' +
+      '<select id="ffPrice"><option value="">Mọi giá</option>' +
+        [6, 6.5, 7, 7.5].map(p => '<option value="' + p + '"' + (state.maxPrice === p ? " selected" : "") + '>≤ ' + p + ' tỷ</option>').join("") + '</select>' +
+      '<span class="toggle' + (state.minArea ? " on" : "") + '" id="ffMinArea">Diện tích &gt; 35m²</span>' +
+      '<span class="toggle' + (state.elevator ? " on" : "") + '" id="ffElevator">Có thang máy</span>' +
+      '<span class="toggle' + (state.hideLoai ? " on" : "") + '" id="ffHideLoai">Ẩn loại</span>' +
+    '</div>'
+    : '<div class="feedbar">' +
+      '<button type="button" class="fbtn" id="ffToggle">Bộ lọc ▾</button>' +
+      '<span class="factive">' + (activeLabels.length ? "Đang lọc: " + esc(activeLabels.join(" · ")) : "Chưa lọc — hiện tất cả") + '</span>' +
+    '</div>';
   view.innerHTML = '<div class="feedwrap">' + bar + '<div class="feed" id="feed">' +
     q.map(slideHTML).join("") +
     '<section class="slide endslide"><div><div class="big" style="font-size:17px; font-weight:600; margin-bottom:6px">Hết danh sách</div>' +
@@ -550,6 +575,8 @@ function renderFeed() {
   if (ffE) ffE.addEventListener("click", () => { state.elevator = !state.elevator; state.feedIdx = 0; render(); });
   const ffH = $("ffHideLoai");
   if (ffH) ffH.addEventListener("click", () => { state.hideLoai = !state.hideLoai; state.feedIdx = 0; render(); });
+  const ffT = $("ffToggle");
+  if (ffT) ffT.addEventListener("click", () => { state.feedBarOpen = !state.feedBarOpen; render(); });
   const updateSummary = () => {
     const cur = q[Math.min(state.feedIdx, q.length - 1)];
     if (cur) $("summary").innerHTML = "Đang xem căn <b>#" + cur.rank + "</b> · còn <b>" + q.length +
@@ -560,7 +587,7 @@ function renderFeed() {
     entries.forEach(en => {
       if (en.isIntersecting) {
         const idx = [...feed.children].indexOf(en.target);
-        if (idx >= 0 && idx < q.length) { state.feedIdx = idx; store.set("tdh_feedidx", idx); updateSummary(); }
+        if (idx >= 0 && idx < q.length) { state.feedIdx = idx; store.set("tdh_feedidx2", idx); updateSummary(); }
       }
     });
   }, { root: feed, threshold: 0.6 });
@@ -642,6 +669,8 @@ function visibleList() {
   const q = state.q.trim().toLowerCase();
   if (q) list = list.filter(h => (h.title + " " + h.area + " " + h.note + " " + h.phone).toLowerCase().includes(q));
   list = list.filter(passesFilters);
+  if (state.sort === "newest") list.sort((a, b) => b.rank - a.rank);
+  if (state.sort === "postedDesc") list.sort((a, b) => dateKey(b) - dateKey(a));
   if (state.sort === "priceAsc") list.sort((a, b) => (a.priceNum ?? 1e9) - (b.priceNum ?? 1e9));
   if (state.sort === "priceDesc") list.sort((a, b) => (b.priceNum ?? -1) - (a.priceNum ?? -1));
   if (state.sort === "perm2") {
@@ -665,6 +694,8 @@ function renderList() {
         areas.map(a => '<option value="' + esc(a) + '"' + (a === state.area ? " selected" : "") + '>' + esc(a) + '</option>').join("") + '</select></div>' +
       '<div class="row"><label for="fPrice">Giá tối đa (tỷ)</label><input type="number" id="fPrice" min="0" step="0.1" placeholder="VD: 7.5" inputmode="decimal" value="' + (state.maxPrice ?? "") + '"></div>' +
       '<div class="row"><label for="fSort">Sắp xếp</label><select id="fSort">' +
+        '<option value="newest"' + (state.sort === "newest" ? " selected" : "") + '>Mới thêm gần nhất</option>' +
+        '<option value="postedDesc"' + (state.sort === "postedDesc" ? " selected" : "") + '>Ngày đăng mới nhất</option>' +
         '<option value="rank"' + (state.sort === "rank" ? " selected" : "") + '>Thứ hạng trong Sheet</option>' +
         '<option value="priceAsc"' + (state.sort === "priceAsc" ? " selected" : "") + '>Giá tăng dần</option>' +
         '<option value="priceDesc"' + (state.sort === "priceDesc" ? " selected" : "") + '>Giá giảm dần</option>' +
