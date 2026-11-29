@@ -445,21 +445,17 @@ document.addEventListener("click", async (e) => {
   setTimeout(() => { b.textContent = old; }, 1400);
 });
 
-/* ===== Mở tin bằng app Facebook (không bắt được app thì mở tab mới) ===== */
+/* ===== Mở tin: mở tab mới vào ĐÚNG bài (máy có app Facebook thì hệ thống tự nhảy vào app ở đúng bài đó).
+   Nếu tab mới bị trình duyệt chặn (hay gặp trong trình duyệt trong-app) thì mở ngay tại chỗ —
+   vị trí đang xem đã được lưu, bấm Quay lại là về đúng căn. ===== */
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a.a-fb");
   if (!a) return;
   const url = a.getAttribute("href");
   if (!url || !/facebook\.com/.test(url)) return;
   e.preventDefault();
-  let left = false;
-  const onVis = () => { if (document.hidden) left = true; };
-  document.addEventListener("visibilitychange", onVis);
-  try { window.location.href = "fb://facewebmodal/f?href=" + encodeURIComponent(url); } catch (_) {}
-  setTimeout(() => {
-    document.removeEventListener("visibilitychange", onVis);
-    if (!left && !document.hidden) window.open(url, "_blank");
-  }, 1400);
+  const w = window.open(url, "_blank");
+  if (!w) window.location.href = url;
 });
 
 /* ===== Feed TikTok ===== */
