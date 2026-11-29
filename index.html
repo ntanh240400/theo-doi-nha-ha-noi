@@ -218,6 +218,7 @@ const TAB_NAME = "Nhà trên Facebook";
 const state = {
   houses: [], tab: "feed",
   q: "", area: "", maxPrice: null, sort: "rank", hideLoai: false, filtersOpen: false,
+  minArea: false, elevator: false,
   feedIdx: 0
 };
 
@@ -276,6 +277,18 @@ function normPhone(phone) {
   return d;
 }
 function isLoai(h) { return /LOẠI/.test(h.note || ""); }
+function hasElevator(h) { return /thang máy/i.test((h.title || "") + " " + (h.note || "")); }
+function passesFilters(h) {
+  if (state.area && h.area !== state.area) return false;
+  if (state.maxPrice != null && !(h.priceNum != null && h.priceNum <= state.maxPrice)) return false;
+  if (state.minArea && !(h.areaSqm != null && h.areaSqm > 35)) return false;
+  if (state.elevator && !hasElevator(h)) return false;
+  if (state.hideLoai && isLoai(h)) return false;
+  return true;
+}
+function filtersActive() {
+  return !!(state.area || state.maxPrice != null || state.minArea || state.elevator || state.hideLoai);
+}
 function perm2(h) { return (h.priceNum != null && h.areaSqm) ? Math.round(h.priceNum * 1000 / h.areaSqm) + " tr/m²" : ""; }
 const FOOT = '<div class="foot">Dữ liệu đọc trực tiếp từ Google Sheet “Tìm nhà Hà Nội — Nino 2026”, tab “Nhà trên Facebook”. Lượt bỏ qua / lưu / sao lưu trên chính thiết bị đang xem.</div>';
 
@@ -375,7 +388,8 @@ function bindCardButtons() {
     b.addEventListener("click", () => {
       const id = b.dataset.star;
       starred.has(id) ? starred.delete(id) : starred.add(id);
-      persist(); render();
+      persist();
+      if (state.tab === "list") renderListKeep(); else render();
     });
   });
   view.querySelectorAll("[data-unsave]").forEach(a => {
@@ -408,7 +422,7 @@ document.addEventListener("click", async (e) => {
 
 /* ===== Feed TikTok ===== */
 function feedQueue() {
-  const q = state.houses.filter(h => !passed.has(h.id) && !saved.has(h.id));
+  const q = state.houses.filter(h => passesFilters(h) && !passed.has(h.id) && !saved.has(h.id));
   // Căn đã LOẠI đẩy xuống cuối luồng: chỉ hiện sau khi lướt hết các căn còn lại
   return q.filter(h => !isLoai(h)).concat(q.filter(h => isLoai(h)));
 }
@@ -462,11 +476,21 @@ function renderFeed() {
   const q = feedQueue();
   if (!q.length) {
     view.className = "scrollable";
-    view.innerHTML = '<div class="inner"><div class="state"><div class="big">Đã xem hết danh sách 🎉</div>' +
-      'Các căn còn lại đang ở mục Đã lưu.<br><br>' +
-      '<button type="button" id="btnResetFeed">Xem lại từ đầu (xoá lượt bỏ qua)</button></div>' + FOOT + '</div>';
     $("summary").innerHTML = "Đã lưu <b>" + saved.size + "</b> · Có sao <b>" + starred.size + "</b>";
-    $("btnResetFeed").addEventListener("click", () => { passed.clear(); persist(); render(); });
+    if (filtersActive()) {
+      view.innerHTML = '<div class="inner"><div class="state"><div class="big">Không có căn nào khớp bộ lọc</div>' +
+        'Bộ lọc đang bật (ở mục Danh sách) đã lọc hết luồng xem này.<br><br>' +
+        '<button type="button" id="btnClearFilters">Tắt bộ lọc</button></div>' + FOOT + '</div>';
+      $("btnClearFilters").addEventListener("click", () => {
+        state.area = ""; state.maxPrice = null; state.minArea = false; state.elevator = false; state.hideLoai = false;
+        render();
+      });
+    } else {
+      view.innerHTML = '<div class="inner"><div class="state"><div class="big">Đã xem hết danh sách 🎉</div>' +
+        'Các căn còn lại đang ở mục Đã lưu.<br><br>' +
+        '<button type="button" id="btnResetFeed">Xem lại từ đầu (xoá lượt bỏ qua)</button></div>' + FOOT + '</div>';
+      $("btnResetFeed").addEventListener("click", () => { passed.clear(); persist(); render(); });
+    }
     return;
   }
   view.innerHTML = '<div class="feed" id="feed">' +
@@ -504,29 +528,39 @@ function renderFeed() {
   feed.querySelectorAll("[data-act]").forEach(b => {
     b.addEventListener("click", () => {
       const id = b.dataset.id, act = b.dataset.act;
+      const slide = b.closest(".slide");
+      const advance = () => {
+        const next = slide && slide.nextElementSibling;
+        if (next) next.scrollIntoView({ behavior: "smooth" });
+      };
       if (act === "star") {
         starred.has(id) ? starred.delete(id) : starred.add(id);
         persist();
         b.parentElement.classList.toggle("on", starred.has(id));
         updateSummary();
       } else if (act === "save") {
-        saved.has(id) ? saved.delete(id) : saved.add(id);
-        persist();
-        b.parentElement.classList.toggle("on", saved.has(id));
-        updateSummary();
+        if (saved.has(id)) {
+          saved.delete(id);
+          persist();
+          b.parentElement.classList.toggle("on", false);
+          updateSummary();
+        } else {
+          saved.add(id);
+          persist();
+          b.parentElement.classList.toggle("on", true);
+          updateSummary();
+          advance();
+        }
       } else if (act === "pass") {
-        const idx = state.feedIdx;
         passed.add(id);
         persist();
-        renderFeed();
-        const f2 = $("feed");
-        if (f2) {
-          const target = f2.children[Math.min(idx, f2.children.length - 1)];
-          if (target) target.scrollIntoView();
-        }
+        updateSummary();
+        advance();
       }
     });
   });
+  const rf2 = $("btnResetFeed2");
+  if (rf2) rf2.addEventListener("click", () => { passed.clear(); persist(); state.feedIdx = 0; render(); });
   if (state.feedIdx > 0 && feed.children[state.feedIdx]) {
     feed.children[state.feedIdx].scrollIntoView();
   }
@@ -557,9 +591,7 @@ function visibleList() {
   let list = state.houses.slice();
   const q = state.q.trim().toLowerCase();
   if (q) list = list.filter(h => (h.title + " " + h.area + " " + h.note + " " + h.phone).toLowerCase().includes(q));
-  if (state.area) list = list.filter(h => h.area === state.area);
-  if (state.maxPrice != null) list = list.filter(h => h.priceNum != null && h.priceNum <= state.maxPrice);
-  if (state.hideLoai) list = list.filter(h => !isLoai(h));
+  list = list.filter(passesFilters);
   if (state.sort === "priceAsc") list.sort((a, b) => (a.priceNum ?? 1e9) - (b.priceNum ?? 1e9));
   if (state.sort === "priceDesc") list.sort((a, b) => (b.priceNum ?? -1) - (a.priceNum ?? -1));
   if (state.sort === "perm2") {
@@ -588,6 +620,8 @@ function renderList() {
         '<option value="priceDesc"' + (state.sort === "priceDesc" ? " selected" : "") + '>Giá giảm dần</option>' +
         '<option value="perm2"' + (state.sort === "perm2" ? " selected" : "") + '>Giá/m² tăng dần</option></select></div>' +
       '<div class="row"><span class="toggle' + (state.hideLoai ? " on" : "") + '" id="tHideLoai">Ẩn căn đã loại</span></div>' +
+      '<div class="row"><span class="toggle' + (state.minArea ? " on" : "") + '" id="tMinArea">Diện tích &gt; 35m²</span>' +
+      '<span class="toggle' + (state.elevator ? " on" : "") + '" id="tElevator">Có thang máy</span></div>' +
     '</div>' +
     (list.length ? list.map(h => listCard(h, {})).join("")
       : '<div class="state"><div class="big">Không có căn nào khớp bộ lọc</div>Thử nới điều kiện lọc xem sao.</div>') +
@@ -599,6 +633,8 @@ function renderList() {
   $("fPrice").addEventListener("input", (e) => { const v = parseFloat(e.target.value); state.maxPrice = isNaN(v) ? null : v; renderListKeep(); });
   $("fSort").addEventListener("change", (e) => { state.sort = e.target.value; render(); });
   $("tHideLoai").addEventListener("click", (e) => { state.hideLoai = !state.hideLoai; e.currentTarget.classList.toggle("on", state.hideLoai); renderListKeep(); });
+  $("tMinArea").addEventListener("click", (e) => { state.minArea = !state.minArea; e.currentTarget.classList.toggle("on", state.minArea); renderListKeep(); });
+  $("tElevator").addEventListener("click", (e) => { state.elevator = !state.elevator; e.currentTarget.classList.toggle("on", state.elevator); renderListKeep(); });
   bindCardButtons();
 }
 function renderListKeep() {
