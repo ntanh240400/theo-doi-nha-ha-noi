@@ -361,9 +361,9 @@ async function load() {
 function contactRow(h) {
   const d = normPhone(h.phone);
   return '<div class="actions">' +
-    (h.link ? '<a class="a-fb" href="' + esc(h.link) + '">Mở tin</a>' : '') +
+    (h.link ? '<a class="a-fb" href="' + esc(h.link) + '" target="_blank" rel="noopener">Mở tin</a>' : '') +
     (d ? '<a class="a-call" href="tel:' + d + '">Gọi ' + esc(h.phone) + '</a>' : '') +
-    (d ? '<a class="a-zalo" href="https://zalo.me/' + d + '">Zalo</a>' : '') +
+    (d ? '<a class="a-zalo" href="https://zalo.me/' + d + '" target="_blank" rel="noopener">Zalo</a>' : '') +
     (h.link ? '<button type="button" class="a-copy" data-copy="' + esc(h.link) + '">Chép link</button>' : '') +
   '</div>';
 }
@@ -433,6 +433,23 @@ document.addEventListener("click", async (e) => {
   setTimeout(() => { b.textContent = old; }, 1400);
 });
 
+/* ===== Mở tin bằng app Facebook (không bắt được app thì mở tab mới) ===== */
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a.a-fb");
+  if (!a) return;
+  const url = a.getAttribute("href");
+  if (!url || !/facebook\.com/.test(url)) return;
+  e.preventDefault();
+  let left = false;
+  const onVis = () => { if (document.hidden) left = true; };
+  document.addEventListener("visibilitychange", onVis);
+  try { window.location.href = "fb://facewebmodal/f?href=" + encodeURIComponent(url); } catch (_) {}
+  setTimeout(() => {
+    document.removeEventListener("visibilitychange", onVis);
+    if (!left && !document.hidden) window.open(url, "_blank");
+  }, 1400);
+});
+
 /* ===== Feed TikTok ===== */
 function feedQueue() {
   const q = state.houses.filter(h => passesFilters(h) && !passed.has(h.id) && !saved.has(h.id));
@@ -471,9 +488,9 @@ function slideHTML(h) {
     '</div>' +
     '<div class="sbar">' +
       '<div class="contacts">' +
-        (h.link ? '<a class="a-fb" href="' + esc(h.link) + '">Tin</a>' : '') +
+        (h.link ? '<a class="a-fb" href="' + esc(h.link) + '" target="_blank" rel="noopener">Tin</a>' : '') +
         (d ? '<a class="a-call" href="tel:' + d + '">Gọi</a>' : '') +
-        (d ? '<a class="a-zalo" href="https://zalo.me/' + d + '">Zalo</a>' : '') +
+        (d ? '<a class="a-zalo" href="https://zalo.me/' + d + '" target="_blank" rel="noopener">Zalo</a>' : '') +
         (h.link ? '<button type="button" class="a-copy" data-copy="' + esc(h.link) + '">Chép link</button>' : '') +
       '</div>' +
       '<div class="decisions">' +
