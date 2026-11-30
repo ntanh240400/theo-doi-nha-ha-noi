@@ -471,7 +471,7 @@ function slideHTML(h) {
   const d = normPhone(h.phone);
   const strip = h.images.length
     ? '<div class="strip" data-strip>' + h.images.map(src =>
-        '<div class="ph"><img src="' + esc(src) + '" alt="Ảnh nhà" draggable="false"></div>').join("") + '</div>' +
+        '<div class="ph"><img data-src="' + esc(src) + '" alt="Ảnh nhà" draggable="false" decoding="async"></div>').join("") + '</div>' +
       '<span class="pcount" data-count>1/' + h.images.length + '</span>' +
       (h.images.length > 1 ? '<span class="pdots" data-dots>' +
         h.images.map((_, i) => '<i class="' + (i === 0 ? "on" : "") + '"></i>').join("") + '</span>' : '')
@@ -579,11 +579,22 @@ function renderFeed() {
       "</b> căn · Đã lưu <b>" + saved.size + "</b> · Sao <b>" + starred.size + "</b>";
   };
   updateSummary();
+  // Chỉ nạp ảnh cho slide đang xem ±2, slide xa thì gỡ src để Safari khỏi tràn bộ nhớ (lỗi "A problem repeatedly occurred")
+  const activate = (center) => {
+    [...feed.children].forEach((s, i) => {
+      const d = Math.abs(i - center);
+      if (d > 2 && d <= 4) return;
+      s.querySelectorAll("img[data-src]").forEach(img => {
+        if (d <= 2) { if (!img.getAttribute("src")) img.src = img.dataset.src; }
+        else if (img.getAttribute("src")) img.removeAttribute("src");
+      });
+    });
+  };
   const io = new IntersectionObserver((entries) => {
     entries.forEach(en => {
       if (en.isIntersecting) {
         const idx = [...feed.children].indexOf(en.target);
-        if (idx >= 0 && idx < q.length) { state.feedIdx = idx; store.set("tdh_feedidx2", idx); updateSummary(); }
+        if (idx >= 0 && idx < q.length) { state.feedIdx = idx; store.set("tdh_feedidx2", idx); updateSummary(); activate(idx); }
       }
     });
   }, { root: feed, threshold: 0.6 });
@@ -637,6 +648,7 @@ function renderFeed() {
   if (state.feedIdx > 0 && feed.children[state.feedIdx]) {
     feed.children[state.feedIdx].scrollIntoView();
   }
+  activate(state.feedIdx);
 }
 
 /* ===== Đã lưu ===== */
