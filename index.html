@@ -373,7 +373,7 @@ async function load() {
 function contactRow(h) {
   const d = normPhone(h.phone);
   return '<div class="actions">' +
-    (h.link ? '<a class="a-fb" href="' + esc(h.link) + '" target="_blank" rel="noopener">Mở tin</a>' : '') +
+    (h.link ? '<a class="a-fb" href="' + esc(h.link) + '">Mở tin</a>' : '') +
     (d ? '<a class="a-call" href="tel:' + d + '">Gọi ' + esc(h.phone) + '</a>' : '') +
     (d ? '<a class="a-zalo" href="https://zalo.me/' + d + '" target="_blank" rel="noopener">Zalo</a>' : '') +
     (h.link ? '<button type="button" class="a-copy" data-copy="' + esc(h.link) + '">Chép link</button>' : '') +
@@ -445,17 +445,15 @@ document.addEventListener("click", async (e) => {
   setTimeout(() => { b.textContent = old; }, 1400);
 });
 
-/* ===== Mở tin: mở tab mới vào ĐÚNG bài (máy có app Facebook thì hệ thống tự nhảy vào app ở đúng bài đó).
-   Nếu tab mới bị trình duyệt chặn (hay gặp trong trình duyệt trong-app) thì mở ngay tại chỗ —
-   vị trí đang xem đã được lưu, bấm Quay lại là về đúng căn. ===== */
+/* ===== Mở tin: mở NGAY TẠI TAB ĐANG XEM (không mở tab mới) — máy có app Facebook thì hệ thống
+   tự nhảy vào app ở đúng bài đó; bấm Quay lại là về đúng căn đang xem (vị trí đã được lưu). ===== */
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a.a-fb");
   if (!a) return;
   const url = a.getAttribute("href");
   if (!url || !/facebook\.com/.test(url)) return;
   e.preventDefault();
-  const w = window.open(url, "_blank");
-  if (!w) window.location.href = url;
+  window.location.href = url;
 });
 
 /* ===== Feed TikTok ===== */
@@ -497,7 +495,7 @@ function slideHTML(h) {
     '</div>' +
     '<div class="sbar">' +
       '<div class="contacts">' +
-        (h.link ? '<a class="a-fb" href="' + esc(h.link) + '" target="_blank" rel="noopener">Tin</a>' : '') +
+        (h.link ? '<a class="a-fb" href="' + esc(h.link) + '">Tin</a>' : '') +
         (d ? '<a class="a-call" href="tel:' + d + '">Gọi</a>' : '') +
         (d ? '<a class="a-zalo" href="https://zalo.me/' + d + '" target="_blank" rel="noopener">Zalo</a>' : '') +
         (h.link ? '<button type="button" class="a-copy" data-copy="' + esc(h.link) + '">Chép link</button>' : '') +
