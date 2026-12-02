@@ -373,7 +373,7 @@ async function load() {
 function contactRow(h) {
   const d = normPhone(h.phone);
   return '<div class="actions">' +
-    (h.link ? '<a class="a-fb" href="' + esc(h.link) + '">Mở tin</a>' : '') +
+    (h.link ? '<a class="a-fb" href="' + esc(h.link) + '" target="_blank" rel="noopener">Mở tin</a>' : '') +
     (d ? '<a class="a-call" href="tel:' + d + '">Gọi ' + esc(h.phone) + '</a>' : '') +
     (d ? '<a class="a-zalo" href="https://zalo.me/' + d + '" target="_blank" rel="noopener">Zalo</a>' : '') +
     (h.link ? '<button type="button" class="a-copy" data-copy="' + esc(h.link) + '">Chép link</button>' : '') +
@@ -445,10 +445,10 @@ document.addEventListener("click", async (e) => {
   setTimeout(() => { b.textContent = old; }, 1400);
 });
 
-/* ===== Mở tin: để link Facebook chạy MẶC ĐỊNH của trình duyệt (không chặn click, không JS chuyển hướng).
-   Trên iPhone, chạm tay vào link facebook.com sẽ tự nhảy thẳng vào app Facebook ở đúng bài
-   (Universal Link) và tab Safari vẫn giữ nguyên trang app — KHÔNG dùng window.open/location.href
-   vì chuyển hướng bằng JS làm Safari tải trang web Facebook thay vì mở app. ===== */
+/* ===== Mở tin: mở TAB MỚI (target="_blank", link mặc định, không chặn click bằng JS).
+   Tab mới tự nhảy vào app Facebook ở đúng bài; TAB HIỆN TẠI giữ nguyên trang app theo dõi nhà.
+   KHÔNG dùng window.open/location.href: chuyển hướng bằng JS làm Safari tải trang web Facebook
+   ngay tại tab hiện tại thay vì mở app. ===== */
 
 /* ===== Feed TikTok ===== */
 function feedQueue() {
@@ -489,7 +489,7 @@ function slideHTML(h) {
     '</div>' +
     '<div class="sbar">' +
       '<div class="contacts">' +
-        (h.link ? '<a class="a-fb" href="' + esc(h.link) + '">Tin</a>' : '') +
+        (h.link ? '<a class="a-fb" href="' + esc(h.link) + '" target="_blank" rel="noopener">Tin</a>' : '') +
         (d ? '<a class="a-call" href="tel:' + d + '">Gọi</a>' : '') +
         (d ? '<a class="a-zalo" href="https://zalo.me/' + d + '" target="_blank" rel="noopener">Zalo</a>' : '') +
         (h.link ? '<button type="button" class="a-copy" data-copy="' + esc(h.link) + '">Chép link</button>' : '') +
