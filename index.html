@@ -445,16 +445,10 @@ document.addEventListener("click", async (e) => {
   setTimeout(() => { b.textContent = old; }, 1400);
 });
 
-/* ===== Mở tin: mở NGAY TẠI TAB ĐANG XEM (không mở tab mới) — máy có app Facebook thì hệ thống
-   tự nhảy vào app ở đúng bài đó; bấm Quay lại là về đúng căn đang xem (vị trí đã được lưu). ===== */
-document.addEventListener("click", (e) => {
-  const a = e.target.closest("a.a-fb");
-  if (!a) return;
-  const url = a.getAttribute("href");
-  if (!url || !/facebook\.com/.test(url)) return;
-  e.preventDefault();
-  window.location.href = url;
-});
+/* ===== Mở tin: để link Facebook chạy MẶC ĐỊNH của trình duyệt (không chặn click, không JS chuyển hướng).
+   Trên iPhone, chạm tay vào link facebook.com sẽ tự nhảy thẳng vào app Facebook ở đúng bài
+   (Universal Link) và tab Safari vẫn giữ nguyên trang app — KHÔNG dùng window.open/location.href
+   vì chuyển hướng bằng JS làm Safari tải trang web Facebook thay vì mở app. ===== */
 
 /* ===== Feed TikTok ===== */
 function feedQueue() {
