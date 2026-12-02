@@ -445,10 +445,32 @@ document.addEventListener("click", async (e) => {
   setTimeout(() => { b.textContent = old; }, 1400);
 });
 
-/* ===== Mở tin: mở TAB MỚI (target="_blank", link mặc định, không chặn click bằng JS).
-   Tab mới tự nhảy vào app Facebook ở đúng bài; TAB HIỆN TẠI giữ nguyên trang app theo dõi nhà.
-   KHÔNG dùng window.open/location.href: chuyển hướng bằng JS làm Safari tải trang web Facebook
-   ngay tại tab hiện tại thay vì mở app. ===== */
+/* ===== Mở tin: chạm nút -> window.open TAB MỚI ngay trong thao tác chạm, tab mới tự nhảy vào
+   app Facebook ở đúng bài; TAB HIỆN TẠI giữ nguyên trang app theo dõi nhà.
+   (Link _blank thuần bị Safari trên máy anh chặn im lặng nên phải mở bằng window.open trong click.
+   Nếu vẫn bị chặn, chỉ hiện thông báo — TUYỆT ĐỐI không chuyển hướng tab hiện tại qua web Facebook.) ===== */
+function fbToast(msg) {
+  let t = document.getElementById("fbToast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "fbToast";
+    t.style.cssText = "position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:999;background:#222;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;max-width:88vw;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.35)";
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(t._h);
+  t._h = setTimeout(() => { t.style.display = "none"; }, 3200);
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a.a-fb");
+  if (!a) return;
+  const url = a.getAttribute("href");
+  if (!url || !/facebook\.com/.test(url)) return;
+  e.preventDefault();
+  const w = window.open(url, "_blank");
+  if (!w) fbToast("Safari đang chặn mở tab mới. Anh vào Cài đặt → Safari → tắt 'Chặn cửa sổ bật lên' rồi bấm lại nhé.");
+});
 
 /* ===== Feed TikTok ===== */
 function feedQueue() {
